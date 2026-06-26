@@ -1,9 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct _Endereco Endereco;
-
-struct _Endereco
+typedef struct
 {
     char logradouro[72];
     char bairro[72];
@@ -12,13 +10,14 @@ struct _Endereco
     char sigla[2];
     char cep[8];
     char lixo[2];
-};
+} Endereco; // 300
 
 int main(int argc, char **argv)
 {
     FILE *f;
     Endereco e;
     int c = 0;
+    int encontrado = 0;
 
     if (argc != 2)
     {
@@ -28,14 +27,14 @@ int main(int argc, char **argv)
 
     if (strlen(argv[1]) != 8)
     {
-        printf("O CEP deve ter 8 caracteres\n");
+        fprintf(stderr, "O CEP deve ter 8 caracteres\n");
         return 1;
     }
 
     f = fopen("cep_ordenado.dat", "rb");
     if (f == NULL)
     {
-        printf("Erro ao abrir arquivo\n");
+        fprintf(stderr, "Erro ao abrir arquivo\n");
         return 1;
     }
 
@@ -51,23 +50,21 @@ int main(int argc, char **argv)
     while (inicio <= fim)
     {
         long meio = (inicio + fim) / 2;
-
         fseek(f, meio * sizeof(Endereco), SEEK_SET);
         fread(&e, sizeof(Endereco), 1, f);
-
         c++;
 
         int cmp = strncmp(argv[1], e.cep, 8);
 
         if (cmp == 0)
         {
-            printf("%.72s\n%.72s\n%.72s\n%.72s\n%.2s\n%.8s\n",
-                   e.logradouro,
-                   e.bairro,
-                   e.cidade,
-                   e.uf,
-                   e.sigla,
-                   e.cep);
+            printf("Logradouro: %.72s\n", e.logradouro);
+            printf("Bairro:     %.72s\n", e.bairro);
+            printf("Cidade:     %.72s\n", e.cidade);
+            printf("UF:         %.72s\n", e.uf);
+            printf("Sigla:      %.2s\n", e.sigla);
+            printf("CEP:        %.8s\n", e.cep);
+            encontrado = 1;
             break;
         }
         else if (cmp < 0)
@@ -80,8 +77,12 @@ int main(int argc, char **argv)
         }
     }
 
-    printf("Total Lido: %d\n", c);
+    if (!encontrado)
+    {
+        printf("CEP '%s' nao encontrado.\n", argv[1]);
+    }
 
+    printf("Total de leituras: %d\n", c);
     fclose(f);
     return 0;
 }
