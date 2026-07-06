@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 #define K 4
 
 typedef struct _Endereco Endereco;
@@ -15,77 +16,81 @@ struct _Endereco
     char lixo[2];
 };
 
+int compara(const void *e1, const void *e2)
+{
+    return strncmp(((Endereco *)e1)->cep, ((Endereco *)e2)->cep, 8);
+}
+void intercala(char *nomeA, char *nomeB, char *nomeSaida)
+{
+    FILE *a = fopen(nomeA, "rb");
+    FILE *b = fopen(nomeB, "rb");
+    FILE *saida = fopen(nomeSaida, "wb");
+    if (a == NULL || b == NULL || saida == NULL)
+    {
+        fprintf(stderr, "Erro ao abrir arquivos em intercala(%s, %s)\n", nomeA, nomeB);
+        if (a)
+            fclose(a);
+        if (b)
+            fclose(b);
+        if (saida)
+            fclose(saida);
+        exit(1);
+    }
+    Endereco ea, eb;
+    int leuA = fread(&ea, sizeof(Endereco), 1, a);
+    int leuB = fread(&eb, sizeof(Endereco), 1, b);
+    while (leuA && leuB)
+    {
+        if (compara(&ea, &eb) <= 0)
+        {
+            fwrite(&ea, sizeof(Endereco), 1, saida);
+            leuA = fread(&ea, sizeof(Endereco), 1, a);
+        }
+        else
+        {
+            fwrite(&eb, sizeof(Endereco), 1, saida);
+            leuB = fread(&eb, sizeof(Endereco), 1, b);
+        }
+    }
+    while (leuA)
+    {
+        fwrite(&ea, sizeof(Endereco), 1, saida);
+        leuA = fread(&ea, sizeof(Endereco), 1, a);
+    }
+    while (leuB)
+    {
+        fwrite(&eb, sizeof(Endereco), 1, saida);
+        leuB = fread(&eb, sizeof(Endereco), 1, b);
+    }
+    fclose(a);
+    fclose(b);
+    fclose(saida);
+}
+void gerenciaIntercala(int k)
+{
+    char nomes[200][32];
+    int totalArquivos = k;
+    int atual = 0;
+    for (int i = 0; i < k; i++)
+        sprintf(nomes[i], "saida%d.dat", i + 1);
+    while (totalArquivos - atual > 1)
+    {
+        char *arq1 = nomes[atual++];
+        char *arq2 = nomes[atual++];
+        char nomeSaida[32];
+        sprintf(nomeSaida, "temporario%d.dat", totalArquivos);
+        strcpy(nomes[totalArquivos], nomeSaida);
+        printf("Intercalando %s + %s -> %s\n", arq1, arq2, nomeSaida);
+        intercala(arq1, arq2, nomeSaida);
+        remove(arq1);
+        remove(arq2);
+        totalArquivos++;
+    }
+    rename(nomes[totalArquivos - 1], "cep_ordenado.dat");
+    printf("Arquivo final ordenado: cep_ordenado.dat\n");
+}
 int main(void)
 {
-    FILE *arqs[K], *saidaFinal;
-    Endereco lista[K];
-    int ativo[K];
-    int arquivosAbertos = K;
-    char nome[32];
-
-    for (int i = 0; i < K; i++)
-    {
-        sprintf(nome, "saida%d.dat", i + 1);
-        arqs[i] = fopen(nome, "rb");
-        if (arqs[i] == NULL)
-        {
-            fprintf(stderr, "Erro ao abrir %s\n", nome);
-            for (int j = 0; j < i; j++)
-                fclose(arqs[j]);
-            return 1;
-        }
-
-        ativo[i] = 1;
-        if (fread(&lista[i], sizeof(Endereco), 1, arqs[i]) != 1)
-        {
-            ativo[i] = 0;
-            arquivosAbertos--;
-        }
-    }
-
-    saidaFinal = fopen("saida-final.dat", "wb");
-    if (saidaFinal == NULL)
-    {
-        fprintf(stderr, "Erro ao abrir saida-final.dat\n");
-        for (int i = 0; i < K; i++)
-            fclose(arqs[i]);
-        return 1;
-    }
-
-    while (arquivosAbertos > 0)
-    {
-        int indiceMenor = -1;
-
-        for (int i = 0; i < K; i++)
-        {
-            if (ativo[i])
-            {
-                if (indiceMenor == -1 || strncmp(lista[i].cep, lista[indiceMenor].cep, 8) < 0)
-                    indiceMenor = i;
-            }
-        }
-
-        if (fwrite(&lista[indiceMenor], sizeof(Endereco), 1, saidaFinal) != 1)
-        {
-            fprintf(stderr, "Erro ao gravar saida-final.dat\n");
-            fclose(saidaFinal);
-            for (int i = 0; i < K; i++)
-                fclose(arqs[i]);
-            return 1;
-        }
-
-        if (fread(&lista[indiceMenor], sizeof(Endereco), 1, arqs[indiceMenor]) != 1)
-        {
-            ativo[indiceMenor] = 0;
-            arquivosAbertos--;
-        }
-    }
-
-    for (int i = 0; i < K; i++)
-        fclose(arqs[i]);
-
-    fclose(saidaFinal);
-
-    printf("Intercalacao concluida com sucesso!\n");
+    gerenciaIntercala(K);
     return 0;
 }
